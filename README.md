@@ -24,10 +24,50 @@
 
 装 AltStore，把 ipa 拖进去。免费账号每 7 天自动重签一次，不用手动。
 
-### 路线 C：TrollStore（永久，不用续签）
+### 路线 C：TrollStore（巨魔）——最推荐
 
-需要 iOS 14.0–17.0 的特定版本（看 [TrollStore 兼容表](https://github.com/opa334/TrollStore)）。
-装好后直接点 ipa → Install，**永久有效、不过期**。
+**免签名、永久不过期、还能拿到沙盒豁免**，是三条路里最好的。
+
+#### 兼容性（官方口径）
+
+| iOS 版本 | 支持 |
+|---|---|
+| 14.0 beta2 – 16.6.1 | ✅ |
+| 16.7 **RC**（20H18） | ✅ |
+| 17.0 | ✅ |
+| 16.7.x（非 RC）、17.0.1 及更高 | ❌ **永不支持**（CoreTrust 漏洞已修） |
+
+查版本：设置 → 通用 → 关于本机 → 版本。来源：[TrollStore 官方 README](https://github.com/opa334/TrollStore)。
+
+#### 出 TrollStore 专用包
+
+```bash
+./build.sh troll      # → build/DSHGo-trollstore.ipa
+```
+
+这一步会做两件事：
+
+1. 正常编译出 `.app`
+2. 用 `ldid -STrollStore.entitlements` 给主二进制**注入权利**：
+
+```xml
+com.apple.private.security.no-sandbox      ← 脱离沙盒，能读写 / 全盘
+platform-application                       ← 上面那条生效的前提
+com.apple.private.security.storage.AppDataContainers
+get-task-allow                             ← 可调试
+com.apple.developer.kernel.increased-memory-limit
+```
+
+TrollStore 安装时会**保留这些权利**，所以装完就是"准平台级"应用 —— App 里的
+「设置 → 运行环境」会显示 **已脱离沙盒（TrollStore / 越狱）· 可读写 / 全盘**。
+
+#### 装法（任选）
+
+- **文件 App**：把 ipa 传进手机 → 长按 → 共享 → TrollStore
+- **Safari**：打开 `trollstore://` 链接直接装
+- **TrollStore 内**：右上角 `+` → 选 ipa
+
+
 
 ---
 

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  TrollStore 专用 entitlements。
+
+  原理：TrollStore 用 CoreTrust 漏洞让系统接受任意签名，并且**保留 IPA 里
+  二进制原有的权利**。所以用 ldid 预先注入下面这些 private entitlement，
+  装完就是一个"准平台级"应用：
+
+    com.apple.private.security.no-sandbox        脱离沙盒 → 能读写容器外的路径
+    platform-application                         标记为平台应用（上面那条生效的前提）
+    com.apple.private.security.storage.AppDataContainers
+                                                 无沙盒应用仍能访问自己的数据容器
+    get-task-allow                               允许调试器附加
+    com.apple.developer.kernel.increased-memory-limit
+                                                 更大内存预算（端侧模型用）
+
+  注意：只有 TrollStore / 越狱环境下这些才生效；自签安装会被忽略（不报错）。
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.private.security.no-sandbox</key>
+	<true/>
+	<key>platform-application</key>
+	<true/>
+	<key>com.apple.private.security.storage.AppDataContainers</key>
+	<true/>
+	<key>get-task-allow</key>
+	<true/>
+	<key>com.apple.developer.kernel.increased-memory-limit</key>
+	<true/>
+</dict>
+</plist>

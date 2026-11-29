@@ -9,6 +9,16 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("运行环境") {
+                    HStack {
+                        Image(systemName: Env.isUnsandboxed
+                              ? "lock.open.fill" : "lock.fill")
+                            .foregroundStyle(Env.isUnsandboxed ? .green : .secondary)
+                        Text(Env.capabilityText)
+                            .font(.system(size: 12))
+                    }
+                }
+
                 Section("模型端点") {
                     ForEach(AppConfig.presets) { p in
                         Button {

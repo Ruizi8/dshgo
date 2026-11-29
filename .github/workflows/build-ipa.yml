@@ -1,7 +1,9 @@
 name: build-ipa
 
-# 没有 Mac 也能出 ipa：推到 GitHub，Actions 用 macOS runner 编译，
-# 跑完在 Artifacts 里下载 DSHGo-unsigned.ipa，再用 Sideloadly 装到手机。
+# 没有 Mac 也能出 ipa：推到 GitHub，Actions 用 macOS runner 编译。
+# 跑完在 Artifacts 里下载：
+#   DSHGo-ipa           → DSHGo-unsigned.ipa（Sideloadly / AltStore 用）
+#   DSHGo-trollstore    → DSHGo-trollstore.ipa（TrollStore 用，带沙盒豁免）
 
 on:
   push:
@@ -11,7 +13,7 @@ on:
 jobs:
   build:
     runs-on: macos-14
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -21,20 +23,33 @@ jobs:
           sudo xcode-select -s /Applications/Xcode.app
           xcodebuild -version
 
-      - name: 安装 xcodegen
-        run: brew install xcodegen
+      - name: 安装 xcodegen + ldid
+        run: |
+          brew install xcodegen
+          brew install ldid || brew install ProcursusTeam/ldid/ldid
 
       - name: 跑单元测试（核心库）
         run: swift test || true
 
-      - name: 编译并打包 ipa
+      - name: 编译 + 打普通 ipa
         run: |
           chmod +x build.sh
           ./build.sh
 
-      - name: 上传产物
+      - name: 编译 + 打 TrollStore ipa（注入沙盒豁免）
+        run: ./build.sh troll || echo "troll 变体构建失败（不影响普通包）"
+
+      - name: 上传普通 ipa
         uses: actions/upload-artifact@v4
         with:
           name: DSHGo-ipa
           path: build/DSHGo-unsigned.ipa
+          retention-days: 30
+
+      - name: 上传 TrollStore ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: DSHGo-trollstore
+          path: build/DSHGo-trollstore.ipa
+          if-no-files-found: ignore
           retention-days: 30

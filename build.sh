@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
-# 一键出可安装包：生成工程 → 编译 → 打 ipa（未签名）
-# 用法：  ./build.sh            产出 build/DSHGo-unsigned.ipa
-#         ./build.sh sign     顺带用本机证书签一下（需已配置签名）
+# 一键出可安装包
+#
+#   ./build.sh                 普通未签名 ipa（Sideloadly / AltStore 用）
+#   ./build.sh troll           TrollStore 专用：注入沙盒豁免权利后再打包
+#   ./build.sh sign            用本机证书签名
+#   ./build.sh test            只跑单测
+#
+# 产物都在 build/ 下。
 set -euo pipefail
 cd "$(dirname "$0")"
 
-echo "==> 1/4 检查工具"
+MODE="${1:-plain}"
+
+echo "==> 检查工具"
 if ! command -v xcodebuild >/dev/null; then
   echo "需要 Xcode：https://apps.apple.com/app/xcode/id497799835" >&2
   exit 1
@@ -15,15 +22,21 @@ if ! command -v xcodegen >/dev/null; then
   if command -v brew >/dev/null; then
     brew install xcodegen
   else
-    echo "请先装 Homebrew，或手动装 xcodegen：https://github.com/yonaskolb/XcodeGen" >&2
+    echo "请先装 Homebrew，或手动装 xcodegen" >&2
     exit 1
   fi
 fi
 
-echo "==> 2/4 生成 Xcode 工程"
+if [ "$MODE" = "test" ]; then
+  echo "==> swift test"
+  swift test
+  exit 0
+fi
+
+echo "==> 生成 Xcode 工程"
 xcodegen generate
 
-echo "==> 3/4 编译（Release / iphoneos / 不签名）"
+echo "==> 编译（Release / iphoneos / 不签名）"
 rm -rf build
 xcodebuild \
   -project DSHGo.xcodeproj \
@@ -37,32 +50,64 @@ xcodebuild \
   CODE_SIGNING_ALLOWED=NO \
   archive
 
-echo "==> 4/4 打 ipa"
 APP="build/DSHGo.xcarchive/Products/Applications/DSHGo.app"
 if [ ! -d "$APP" ]; then
   echo "找不到产物：$APP" >&2
   exit 1
 fi
-rm -rf build/Payload
-mkdir -p build/Payload
-cp -R "$APP" build/Payload/
-( cd build && rm -f DSHGo-unsigned.ipa && zip -qry DSHGo-unsigned.ipa Payload )
 
-echo ""
-echo "产物：$(pwd)/build/DSHGo-unsigned.ipa"
-echo "下一步二选一："
-echo "  A) 用 Sideloadly / AltStore 装：直接把 ipa 拖进去，填你的 Apple ID 即可"
-echo "  B) 自己签："
-echo "       unzip -o build/DSHGo-unsigned.ipa -d build/signed"
-echo "       codesign -f -s - --deep build/signed/Payload/DSHGo.app"
-echo "       ( cd build/signed && zip -qry ../DSHGo-signed.ipa Payload )"
+pack() {
+  local name="$1"
+  rm -rf build/Payload
+  mkdir -p build/Payload
+  cp -R "$APP" build/Payload/
+  ( cd build && rm -f "$name" && zip -qry "$name" Payload )
+  echo "产物：$(pwd)/build/$name"
+}
 
-if [ "${1:-}" = "sign" ]; then
-  echo ""
-  echo "==> 追加：本机自签"
-  rm -rf build/signed && mkdir -p build/signed
-  unzip -qo build/DSHGo-unsigned.ipa -d build/signed
-  codesign -f -s - --deep build/signed/Payload/DSHGo.app
-  ( cd build/signed && zip -qry ../DSHGo-signed.ipa Payload )
-  echo "已签名：$(pwd)/build/DSHGo-signed.ipa"
-fi
+case "$MODE" in
+  troll)
+    echo "==> TrollStore 模式：注入沙盒豁免权利"
+    if ! command -v ldid >/dev/null; then
+      echo "==> 安装 ldid"
+      if command -v brew >/dev/null; then
+        brew install ldid || brew install ProcursusTeam/ldid/ldid
+      else
+        echo "需要 ldid：https://github.com/ProcursusTeam/ldid" >&2
+        exit 1
+      fi
+    fi
+    BIN="$APP/DSHGo"
+    if [ ! -f "$BIN" ]; then
+      echo "找不到主二进制：$BIN" >&2
+      exit 1
+    fi
+    ldid -STrollStore.entitlements "$BIN"
+    echo "--- 注入结果 ---"
+    ldid -e "$BIN" | head -20
+    pack "DSHGo-trollstore.ipa"
+    echo ""
+    echo "装法（任选）："
+    echo "  A) 传到手机 → 文件 App 里长按 → 共享 → TrollStore"
+    echo "  B) 手机 Safari 打开 trollstore:// 链接直接装"
+    echo "  C) TrollStore 里点右上角 + → 选这个 ipa"
+    ;;
+
+  sign)
+    echo "==> 本机自签"
+    rm -rf build/signed && mkdir -p build/signed
+    rm -rf build/Payload && mkdir -p build/Payload
+    cp -R "$APP" build/Payload/
+    codesign -f -s - --deep build/Payload/DSHGo.app
+    ( cd build && zip -qry DSHGo-signed.ipa Payload )
+    echo "产物：$(pwd)/build/DSHGo-signed.ipa"
+    ;;
+
+  *)
+    pack "DSHGo-unsigned.ipa"
+    echo ""
+    echo "下一步："
+    echo "  * TrollStore 用户：./build.sh troll 出带沙盒豁免的包"
+    echo "  * 自签用户：Sideloadly 拖入 ipa，填 Apple ID"
+    ;;
+esac
