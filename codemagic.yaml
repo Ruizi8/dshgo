@@ -1,0 +1,48 @@
+# Codemagic 构建配置（备用方案：不依赖 GitHub Actions）
+#
+# 用法：
+#   1. https://codemagic.io/ 用 GitHub 账号登录
+#   2. Add application → 选 yunyyy0912-gif/dshgo
+#   3. 它会自动读到这个文件 → Start new build → 选 ios-ipa
+#   4. 跑完在 Artifacts 里下载 ipa
+#
+# 免费额度：每月 500 分钟，单次约 8 分钟，够用很久。
+# 不需要 Apple 开发者账号（只出未签名 ipa）。
+
+workflows:
+  ios-ipa:
+    name: DSH Go IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: 安装工具
+        script: |
+          set -e
+          brew install xcodegen || true
+          brew install ldid || true
+          xcodebuild -version || true
+      - name: 单元测试
+        script: |
+          swift test || echo "测试失败不阻塞出包"
+      - name: 构建普通 ipa
+        script: |
+          chmod +x build.sh
+          ./build.sh
+      - name: 构建 TrollStore ipa（注入沙盒豁免）
+        script: |
+          ./build.sh troll || echo "troll 变体失败，不影响普通包"
+      - name: 列出产物
+        script: |
+          ls -lh build/*.ipa || true
+    artifacts:
+      - build/*.ipa
+      - build/DSHGo.xcarchive/Products/Applications/DSHGo.app
