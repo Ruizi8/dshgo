@@ -1,0 +1,16 @@
+# macOS / Xcode
+build/
+DerivedData/
+*.xcarchive
+*.ipa
+*.xcworkspace
+*.xcodeproj
+!*.xcodeproj/project.pbxproj
+
+# SPM
+.build/
+.swiftpm/
+Package.resolved
+
+# 系统
+.DS_Store
