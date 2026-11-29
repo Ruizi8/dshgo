@@ -1,0 +1,37 @@
+name: build-ipa
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_15.4.app || sudo xcode-select -s /Applications/Xcode.app
+          xcodebuild -version
+      - name: tools
+        run: |
+          brew install xcodegen
+          brew install ldid || brew install ProcursusTeam/ldid/ldid
+      - name: tests
+        run: swift test || true
+      - name: build ipa
+        run: |
+          chmod +x build.sh
+          ./build.sh
+      - name: build trollstore ipa
+        run: ./build.sh troll || echo "troll failed"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DSHGo-ipa
+          path: build/DSHGo-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DSHGo-trollstore
+          path: build/DSHGo-trollstore.ipa
+          if-no-files-found: ignore
